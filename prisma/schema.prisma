@@ -9,6 +9,7 @@ datasource db {
 model Contact {
   id        String   @id // Formato do WhatsApp ex: "5511999999999@c.us"
   name      String
+  tenantId  String   @default("default")
   alerts    Alert[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -21,6 +22,7 @@ model Alert {
   isRecurring       Boolean   @default(false)
   recurringInterval String?   // Valores: DAILY, WEEKLY, MONTHLY, YEARLY
   isGlobal          Boolean   @default(false)
+  tenantId          String    @default("default")
   
   contactId         String?
   contact           Contact?  @relation(fields: [contactId], references: [id])

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { ShieldCheck, Send, Loader2, User, Search, Bell, Clock, Plus, Trash2, Calendar } from 'lucide-react';
+import { ShieldCheck, Send, Loader2, User, Search, Bell, Clock, Plus, Trash2, Calendar, UserPlus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 const SOCKET_URL = 'http://localhost:3001';
@@ -11,7 +11,7 @@ type Chat = { id: string; name: string; timestamp: number; unreadCount: number; 
 type Message = { id: string; body: string; fromMe: boolean; timestamp: number; author?: string; };
 type Alert = { id: string; message: string; scheduledAt: string; isRecurring: boolean; recurringInterval: string | null; isGlobal: boolean; contactId: string | null; status: string; };
 
-export default function ChatPanel() {
+export default function ChatPanel({ tenantId }: { tenantId: string }) {
   const [status, setStatus] = useState<'DISCONNECTED' | 'CONNECTED'>('DISCONNECTED');
   const [qrCode, setQrCode] = useState<string | null>(null);
 
@@ -29,11 +29,12 @@ export default function ChatPanel() {
   
   // Form State
   const [alertForm, setAlertForm] = useState({ message: '', date: '', time: '', isRecurring: false, interval: 'DAILY' as string });
+  const [savedContacts, setSavedContacts] = useState<any[]>([]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const newSocket = io(SOCKET_URL);
+    const newSocket = io(SOCKET_URL, { query: { tenantId: tenantId } });
     setSocket(newSocket);
 
     newSocket.on('status', (data) => {
@@ -43,6 +44,7 @@ export default function ChatPanel() {
       if (data.status === 'CONNECTED') {
         newSocket.emit('get_chats');
         fetchAlerts();
+        fetchContacts();
       }
     });
 
@@ -67,10 +69,33 @@ export default function ChatPanel() {
 
   const fetchAlerts = async () => {
     try {
-      const res = await fetch(`${SOCKET_URL}/api/alerts`);
+      const res = await fetch(`${SOCKET_URL}/api/alerts`, { headers: { 'x-tenant-id': tenantId }});
       const data = await res.json();
       setAlerts(data);
     } catch(e) {}
+  };
+
+  const fetchContacts = async () => {
+    try {
+      const res = await fetch(`${SOCKET_URL}/api/contacts`, { headers: { 'x-tenant-id': tenantId }});
+      const data = await res.json();
+      setSavedContacts(data);
+    } catch(e) {}
+  };
+
+  const toggleContactStatus = async () => {
+    if(!activeChat) return;
+    const isSaved = savedContacts.some(c => c.id === activeChat.id);
+    try {
+      if(isSaved) {
+         await fetch(`${SOCKET_URL}/api/contacts/${activeChat.id}`, { method: 'DELETE', headers: { 'x-tenant-id': tenantId }});
+      } else {
+         await fetch(`${SOCKET_URL}/api/contacts`, { 
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId }, body: JSON.stringify({ id: activeChat.id, name: activeChat.name })
+         });
+      }
+      fetchContacts();
+    } catch(e) { console.error(e); }
   };
 
   const createAlert = async (isGlobal: boolean) => {
@@ -89,7 +114,7 @@ export default function ChatPanel() {
 
       await fetch(`${SOCKET_URL}/api/alerts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId },
         body: JSON.stringify(payload)
       });
       setShowModal(false);
@@ -101,7 +126,7 @@ export default function ChatPanel() {
   };
 
   const deleteAlert = async (id: string) => {
-    await fetch(`${SOCKET_URL}/api/alerts/${id}`, { method: 'DELETE' });
+    await fetch(`${SOCKET_URL}/api/alerts/${id}`, { method: 'DELETE', headers: { 'x-tenant-id': tenantId } });
     fetchAlerts();
   };
 
@@ -228,7 +253,7 @@ export default function ChatPanel() {
                  </div>
                  <p className="text-2xl font-bold text-gray-800">Disparos em Massa</p>
                  <p className="text-sm mt-3 text-gray-600 leading-relaxed">
-                   Os avisos criados na aba lateral enviarão mensagens automaticamente para <b className="text-emerald-700">TODOS os contatos que você já conversou</b> presentes no banco de dados.
+                   Os avisos criados na aba lateral enviarão mensagens automaticamente para <b className="text-emerald-700">TODOS os {savedContacts.length} clientes válidos</b> presentes na sua Agenda Privada.
                  </p>
                  <button onClick={() => { setActiveChat(null); setShowModal(true); }} className="mt-8 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full font-semibold shadow-md transition-all flex items-center gap-2">
                    <Plus size={18}/> Novo Disparo Geral
@@ -246,9 +271,14 @@ export default function ChatPanel() {
                    <p className="text-xs text-gray-500 mt-0.5">+{activeChat.id.replace('@c.us', '')}</p>
                  </div>
               </div>
-              <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-100 transition-colors font-medium text-sm border border-indigo-100 shadow-sm">
-                 <Clock size={16}/> Lembrete Individual
-              </button>
+              <div className="flex items-center gap-2">
+                 <button onClick={toggleContactStatus} className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors font-medium text-sm shadow-sm border ${savedContacts.some(c => c.id === activeChat.id) ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'}`}>
+                    <UserPlus size={16}/> {savedContacts.some(c => c.id === activeChat.id) ? 'Cliente Validado' : 'Salvar na Agenda'}
+                 </button>
+                 <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-100 transition-colors font-medium text-sm border border-indigo-100 shadow-sm">
+                    <Clock size={16}/> Lembrete Individual
+                 </button>
+              </div>
             </div>
 
             {/* Messages */}

@@ -1,9 +1,6 @@
-import ChatPanel from '@/components/ChatPanel';
+import { redirect } from 'next/navigation';
 
 export default function Home() {
-  return (
-    <main>
-      <ChatPanel />
-    </main>
-  );
+  // Envia qualquer visitante não autenticado para a página de login
+  redirect('/login');
 }
