@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Contact {
+  id        String   @id // Formato do WhatsApp ex: "5511999999999@c.us"
+  name      String
+  alerts    Alert[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Alert {
+  id                String    @id @default(uuid())
+  message           String
+  scheduledAt       DateTime
+  isRecurring       Boolean   @default(false)
+  recurringInterval String?   // Valores: DAILY, WEEKLY, MONTHLY, YEARLY
+  isGlobal          Boolean   @default(false)
+  
+  contactId         String?
+  contact           Contact?  @relation(fields: [contactId], references: [id])
+
+  status            String    @default("ACTIVE") // Valores: ACTIVE, COMPLETED, CANCELED
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
