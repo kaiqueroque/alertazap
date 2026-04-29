@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AlertaZap - CRM e Agendador de Lembretes Automáticos para WhatsApp 🚀
 
-## Getting Started
+Um painel completo desenvolvido com **Next.js**, **Node.js**, **Prisma**, **Supabase** e **WhatsApp Web.js**. 
+Permite visualizar todas as conversas do seu WhatsApp em tempo real, além de automatizar o agendamento de mensagens periódicas tanto localmente (para contatos específicos) quanto globalmente (uma mesma mensagem para toda a sua lista de clientes).
 
-First, run the development server:
+## Arquitetura do Projeto
 
+O sistema foi estipulado em uma arquitetura de servidores duplos, garantindo a solidez da sessão do WhatsApp e WebSockets sem perder a leveza de renderização do front-end em React:
+- **`server/whatsapp-server.js`**: O "Back-end stateful" em Node.js puro. Responsável por iniciar a instância "headless" do Chrome pelo Puppeteer que faz login no WhatsApp. Contém o relógio (Cron) e todo o ciclo de vida e envio de mensagens para evitar desconexões ou bugs do Vercel/Next.js. Aqui ficam as APIs HTTP/WS (`http://localhost:3001`).
+- **`src` (Front-end)**: Aplicação web desenvolvida com Next.js (App Router), Tailwind CSS e Lucide-React (`http://localhost:3000`).
+
+## 🛠 Como Instalar
+
+1. Instale todas as dependências no diretório raiz:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Configure seu banco de dados Supabase:
+Copie o arquivo `.env.example` para `.env` (na raiz do projeto) e preencha a URL de conexão do PostgreSQL do seu Supabase (`DATABASE_URL` e `DIRECT_URL`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. Sincronize (Compile) os modelos do Prisma. Rode o comando a seguir para conectar na Nuvem e gerar as tabelas de Contatos e Alertas:
+```bash
+npx prisma generate
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🚀 Como Executar Localmente
 
-## Learn More
+Você precisará de **dois terminais simultâneos**. O Front-end só renderiza devidamente caso o Server do WhatsApp esteja on.
 
-To learn more about Next.js, take a look at the following resources:
+1. **Terminal 1 (Backend Node.js & CronJobs)**:
+   ```bash
+   node server/whatsapp-server.js
+   ```
+2. **Terminal 2 (Frontend Next.js Interface)**:
+   ```bash
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Acesso via: `http://localhost:3000`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 📖 Funcionalidades
+1. **Chat em Tempo Real**: Veja e responda conversas ao vivo.
+2. **Lembrete Individual:** Defina Data e Hora exata para enviar uma mensagem automatizada a um cliente X. Pode ativar repetição contínua também (Diário, Semanal, Mensal ou Anual). *Ótimo para retorno ao Dentista, Troca de Óleo, Mensalidades.*
+3. **Disparo em Massa (Globais):** Acesse a aba esquerda de "Disparos Globais". Qualquer lembrete Global será enviado, na Data e Hora estipulada, individualmente com intervalo fixo de disparo anti-ban, para TODOS os membros previamente salvos nas últimas conversas do seu banco de dados.
 
-## Deploy on Vercel
+## 🗃 Prisma & Supabase
+O envio de chaves de ambiente é via Supabase. A configuração principal de Dialeto do Prisma está estruturada em `prisma.config.ts`.
+Sempre que editar o `prisma/schema.prisma` adicione a migração puxando o dialeto:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx prisma db push --accept-data-loss
+npx prisma generate
+```
