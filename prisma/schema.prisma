@@ -6,15 +6,60 @@ datasource db {
   provider = "postgresql"
 }
 
-model Contact {
-  id        String   @id // Formato do WhatsApp ex: "5511999999999@c.us"
-  name      String
-  tenantId  String   @default("default")
-  alerts    Alert[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+// ===================================================
+// ENUM: Estágio do funil de cada contato
+// ===================================================
+enum FunnelStage {
+  LEAD
+  PROSPECT
+  CUSTOMER
+  VIP
+  INACTIVE
 }
 
+// ===================================================
+// ENUM: Status de uma campanha de disparo em massa
+// ===================================================
+enum CampaignStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+// ===================================================
+// ENUM: Status de cada mensagem enviada individualmente
+// ===================================================
+enum MessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+// ===================================================
+// CONTATO (Agenda VIP + CRM)
+// ===================================================
+model Contact {
+  id           String      @id // Formato: "tenantId_whatsappId"
+  name         String
+  tenantId     String      @default("default")
+  funnelStage  FunnelStage @default(LEAD)
+  attributes   Json?       // Dados extras: aniversário, última compra, etc.
+
+  alerts       Alert[]
+  messageLogs  MessageLog[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ===================================================
+// ALERTA (Agendamento simples ou recorrente)
+// ===================================================
 model Alert {
   id                String    @id @default(uuid())
   message           String
@@ -23,12 +68,87 @@ model Alert {
   recurringInterval String?   // Valores: DAILY, WEEKLY, MONTHLY, YEARLY
   isGlobal          Boolean   @default(false)
   tenantId          String    @default("default")
-  
+
   contactId         String?
   contact           Contact?  @relation(fields: [contactId], references: [id])
 
-  status            String    @default("ACTIVE") // Valores: ACTIVE, COMPLETED, CANCELED
+  status            String    @default("ACTIVE") // ACTIVE, COMPLETED, CANCELED
 
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
+}
+
+// ===================================================
+// CAMPANHA (Disparos em lote agendados)
+// ===================================================
+model Campaign {
+  id           String         @id @default(uuid())
+  name         String
+  messageText  String
+  scheduledAt  DateTime
+  status       CampaignStatus @default(PENDING)
+  tenantId     String
+
+  messageLogs  MessageLog[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ===================================================
+// WORKFLOW (Régua de automação / cadência)
+// ===================================================
+model Workflow {
+  id        String         @id @default(uuid())
+  name      String
+  isActive  Boolean        @default(true)
+  tenantId  String
+  triggerEvent String      // Ex: "NEW_CUSTOMER", "ANNIVERSARY", "MANUAL"
+
+  steps     WorkflowStep[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ===================================================
+// PASSO DE WORKFLOW (Cada mensagem na cadência)
+// ===================================================
+model WorkflowStep {
+  id          String  @id @default(uuid())
+  workflowId  String
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  order       Int
+  delayDays   Int     @default(0)
+  delayHours  Int     @default(0)
+  messageText String
+
+  messageLogs MessageLog[]
+}
+
+// ===================================================
+// LOG DE MENSAGENS (Auditoria completa de cada disparo)
+// ===================================================
+model MessageLog {
+  id             String        @id @default(uuid())
+  tenantId       String
+  contactId      String
+  contact        Contact       @relation(fields: [contactId], references: [id])
+
+  campaignId     String?
+  campaign       Campaign?     @relation(fields: [campaignId], references: [id])
+
+  workflowStepId String?
+  workflowStep   WorkflowStep? @relation(fields: [workflowStepId], references: [id])
+
+  messageText    String
+  status         MessageStatus @default(QUEUED)
+  errorMsg       String?
+  attempts       Int           @default(0)
+
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  readAt         DateTime?
+
+  createdAt      DateTime @default(now())
 }
