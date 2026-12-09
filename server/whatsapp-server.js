@@ -17,6 +17,9 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 const cron = require('node-cron');
 
+// Auto-resposta com IA local (Ollama) — ver server/ai.js
+const { responderIA } = require('./ai');
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -75,6 +78,18 @@ function getOrCreateWhatsappClient(tenantId) {
       },
     });
     io.to(tenantId).emit('refresh_chats');
+
+    // Auto-resposta com IA: só para mensagens recebidas, nunca para as enviadas pelo bot.
+    // Sem o `!message.fromMe`, o bot responderia às próprias mensagens em loop.
+    if (!message.fromMe && message.body && message.body.trim()) {
+      try {
+        const resposta = await responderIA(tenantId, message.from, message.body.trim());
+        if (resposta) await client.sendMessage(message.from, resposta);
+      } catch (err) {
+        console.error('[IA] Falha ao responder, mensagem ignorada:', err.message);
+        // Não responde nada em caso de erro: melhor silêncio do que uma resposta errada.
+      }
+    }
   });
 
   client

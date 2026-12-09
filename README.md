@@ -52,3 +52,20 @@ Sempre que editar o `prisma/schema.prisma` adicione a migração puxando o diale
 npx prisma db push --accept-data-loss
 npx prisma generate
 ```
+
+## 🤖 IA local no Docker (Ollama)
+
+O servidor do WhatsApp responde mensagens recebidas automaticamente com IA local e gratuita (Ollama + `qwen3:8b`, sem custo por mensagem). A auto-resposta vive em `server/ai.js` e é chamada no `client.on('message_create')` em `server/whatsapp-server.js`.
+
+Para subir tudo no Docker:
+
+```bash
+docker compose up --build -d
+docker compose exec ollama ollama pull qwen3:8b
+```
+
+Depois escaneie o QR Code como hoje e mande uma mensagem de outro número para o número conectado.
+
+Variáveis (com padrão, só mude se precisar): `OLLAMA_URL` (padrão `http://ollama:11434`) e `OLLAMA_MODEL` (padrão `qwen3:8b`).
+
+Avisos: o `whatsapp-web.js` é não oficial e pode levar a banimento — não use o número pessoal. O `qwen3:8b` pede ~16 GB de RAM e, sem GPU, cada resposta pode levar 10–30 s.

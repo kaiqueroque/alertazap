@@ -1,0 +1,38 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      - whatsapp
+    restart: unless-stopped
+
+  whatsapp:
+    build: .
+    command: node server/whatsapp-server.js
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: qwen3:8b
+    volumes:
+      # Sessão do WhatsApp Web (LocalAuth, .wwebjs_auth): sem este volume,
+      # o QR Code precisa ser escaneado a cada restart.
+      - ./wwebjs_auth:/app/.wwebjs_auth
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
